@@ -25,7 +25,7 @@ Stores core destination records, entrance fees, ratings, distance, and operation
 - `description` (TEXT)
 - `entry_fee` (DECIMAL(10,2), NOT NULL DEFAULT 0.00)
 - `distance_km` (DOUBLE, NOT NULL DEFAULT 0.0)
-- `rating` (DECIMAL(3,2), NOT NULL DEFAULT 0.00)
+- `rating` (DECIMAL(3,2), NOT NULL DEFAULT 1.00)
 - `popularity` (INT, NOT NULL DEFAULT 0)
 - `status` (VARCHAR(10), NOT NULL DEFAULT 'ACTIVE')
 - `best_time_to_visit` (VARCHAR(50), DEFAULT 'October to March')
@@ -50,15 +50,15 @@ Immutable audit register tracking every insertion and update for Theme 2 complia
 
 ## 2. Integrity Constraints & Rules
 
-1. **Foreign Key Rule:** `fk_places_category` references `categories1(category_id)` `ON UPDATE CASCADE ON DELETE RESTRICT` (prevents orphan records).
+1. **Foreign Key Rule:** `tourist_places.category_id` references `categories1(category_id)` (prevents orphan records).
 2. **Duplicate Prevention:** `UNIQUE(place_name, city)` ensures no duplicate place is registered in the same city.
 3. **Domain Constraints:**
    - `CHECK (entry_fee >= 0)`: Entry fees can never be negative.
    - `CHECK (distance_km >= 0)`: Distances can never be negative.
-   - `CHECK (rating >= 0 AND rating <= 5)`: Ratings bounded between 0.00 and 5.00.
-   - `CHECK (popularity >= 0)`: Popularity index non-negative.
+   - `CHECK (rating BETWEEN 1.00 AND 5.00)`: Ratings stay within the supported 1.00–5.00 range.
+   - `CHECK (popularity BETWEEN 0 AND 100)`: Popularity stays within its normalized range.
    - `CHECK (status IN ('ACTIVE', 'INACTIVE'))`: Only valid operational statuses accepted.
-   - `CHECK (CHAR_LENGTH(TRIM(place_name)) > 0)`: Place names cannot be blank.
+   - `CHECK (CHAR_LENGTH(TRIM(place_name)) > 0)` and the same rule for `city`: required labels cannot be blank.
 
 ---
 
@@ -66,4 +66,29 @@ Immutable audit register tracking every insertion and update for Theme 2 complia
 
 1. **`trg_audit_insert`**: Automatically captures new destination postings into `tourist_places_audit_log` with `CURRENT_USER()` and timestamp.
 2. **`trg_audit_update`**: Automatically captures updates to entry fees, ratings, and status, recording both `OLD` and `NEW` values.
+
+## 4. Theme 4 Reporting and MIS Validation
+
+- Run `MIS_reporting_validation.sql` after the master schema script.
+- `vw_mis_headline_summary`: one system-wide row with total, active, inactive,
+  and distinct-city counts plus rating and entry-fee measures. An empty catalog
+  returns zero counts and `NULL` for averages/sum.
+- Other report views: `vw_tourist_catalog` (one row per active destination),
+  `vw_category_summary` (one row per category), `vw_budget_friendly_places`
+  (one row per qualifying active place), and `vw_itinerary_details` (one row
+  per active itinerary stop).
+- Every report query states its row meaning in SQL comments.
+- The seven values in `vw_mis_headline_summary`, all five category-summary
+  values, and all four itinerary-summary values are independently recomputed.
+  Every corresponding `match` flag should equal 1.
+- Cleaning preview rules report rows that would need correction/removal. The
+  expected count for each rule on the constrained seed is **0**. Review nonzero
+  counts before making any data changes; the script does not auto-delete rows.
+- Edge fixtures are session-local and cover an empty set, one row, an all-NULL
+  measure column, and duplicate keys. They do not modify production tables.
+- Engine 1 reporting workflow: read valid rows from the catalog, aggregate into
+  a system/category/itinerary report, then expose the report output to the API.
+  The dashboard and category aggregates require a pass over `N` place rows
+  (`O(N)` reads); itinerary totals scale with the number of itinerary stops.
+  This is a design complexity note, not a measured latency claim.
 

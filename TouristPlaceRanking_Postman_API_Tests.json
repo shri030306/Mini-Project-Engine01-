@@ -1,0 +1,217 @@
+{
+  "info": {
+    "name": "TouristPlaceRanking API Test Cases",
+    "description": "Postman tests based on engine2/server.js and API_CONTRACT.md in TouristPlaceRanking.zip. Set baseUrl if your API uses a different host or port.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Health check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Engine is online', () => pm.expect(data.status).to.eql('ONLINE'));",
+              "pm.test('MySQL is connected', () => pm.expect(data.database).to.eql('CONNECTED'));",
+              "pm.test('Dataset contains 100 places', () => pm.expect(data.dataset_size).to.eql(100));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Get categories",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/categories"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Categories is a non-empty array', () => pm.expect(pm.response.json().categories).to.be.an('array').that.is.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - List active places",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/places?active=true"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Response has place list and count', () => { pm.expect(data.places).to.be.an('array'); pm.expect(data.count).to.eql(data.places.length); });",
+              "pm.test('Returns the expected 100 destinations', () => pm.expect(data.count).to.eql(100));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Search places by keyword",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/places?q=Hampi"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Search returns Hampi destinations', () => { pm.expect(data.count).to.be.above(0); pm.expect(data.places.every(p => `${p.place_name} ${p.city}`.toLowerCase().includes('hampi'))).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Autocomplete places",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/places/autocomplete?q=ham"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns HTTP 200', () => pm.response.to.have.status(200));",
+              "const suggestions = pm.response.json().suggestions;",
+              "pm.test('Suggestions is an array with at most 8 entries', () => { pm.expect(suggestions).to.be.an('array'); pm.expect(suggestions.length).to.be.at.most(8); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Rank places (valid request)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"keyword\": \"falls\",\n  \"category_id\": 3,\n  \"max_budget\": 100,\n  \"max_distance\": -1,\n  \"min_rating\": 4,\n  \"top_k\": 10,\n  \"sort_by\": \"score\"\n}"
+        },
+        "url": "{{baseUrl}}/api/rank"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Ranking metadata identifies v2', () => pm.expect(data.metadata.ranking_version).to.eql('v2'));",
+              "pm.test('Results is an array with no more than 10 items', () => { pm.expect(data.results).to.be.an('array'); pm.expect(data.results.length).to.be.at.most(10); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Rank places (invalid top_k)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"keyword\": \"falls\",\n  \"top_k\": 501\n}"
+        },
+        "url": "{{baseUrl}}/api/rank"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid top_k returns HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Response includes a validation error', () => pm.expect(pm.response.json().error).to.include('top_k'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Heap benchmark",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/benchmark?n=2000&k=10"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Heap and full sort return the same top K', () => pm.expect(data.benchmark_parameters.verified_same_top_k).to.eql(true));",
+              "pm.test('Benchmark uses N=2000 and K=10', () => { pm.expect(data.benchmark_parameters.elements_count_N).to.eql(2000); pm.expect(data.benchmark_parameters.top_k_requested_K).to.eql(10); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Audit logs require admin token",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/audit-logs?limit=10"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Unauthenticated request returns HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Response explains admin token requirement', () => pm.expect(pm.response.json().error).to.include('Admin token'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

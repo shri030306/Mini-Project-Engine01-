@@ -1,0 +1,144 @@
+{
+  "info": {
+    "name": "YATRA API",
+    "description": "Requests for the running YATRA core API at http://localhost:5000/api/v1.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api/v1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('API is online', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ONLINE'); });",
+              "pm.test('Database is connected with 100 destinations', () => { const d = pm.response.json(); pm.expect(d.database).to.eql('CONNECTED'); pm.expect(d.dataset_size).to.eql(100); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List Categories",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/categories"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Categories returned', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().categories).to.be.an('array').that.is.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List Places",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/places"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('100 destinations returned', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().count).to.eql(100); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Autocomplete (ham)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/places/autocomplete?q=ham"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Suggestions returned', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().suggestions).to.be.an('array'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rank Places",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"keyword\": \"falls\",\n  \"category_id\": 3,\n  \"max_budget\": 100,\n  \"max_distance\": -1,\n  \"min_rating\": 4,\n  \"top_k\": 10,\n  \"sort_by\": \"score\"\n}"
+        },
+        "url": "{{baseUrl}}/rank"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Ranked results returned', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().results).to.be.an('array'); pm.expect(pm.response.json().results.length).to.be.at.most(10); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validation Error (top_k too large)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"keyword\": \"falls\",\n  \"top_k\": 501\n}"
+        },
+        "url": "{{baseUrl}}/rank"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid top_k is rejected', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

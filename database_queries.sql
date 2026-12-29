@@ -14,7 +14,7 @@
 -- HOW TO RUN:
 --   Open this file in MySQL Workbench → Click the LIGHTNING BOLT (⚡) to run ALL.
 --   This single master script drops old tables in safe order and sets up the complete
---   schema (6 tables, 4 views, 2 triggers, 34 places, 4 curated itineraries).
+--   schema (6 tables, 5 views, 2 triggers, 100 places, 4 curated itineraries).
 -- =======================================================================================
 
 -- #######################################################################################
@@ -89,7 +89,9 @@ CREATE TABLE tourist_places (
     CHECK (distance_km >= 0),
     CHECK (rating BETWEEN 1.00 AND 5.00),
     CHECK (popularity BETWEEN 0 AND 100),
-    CHECK (status IN ('ACTIVE', 'INACTIVE'))
+    CHECK (status IN ('ACTIVE', 'INACTIVE')),
+    CHECK (CHAR_LENGTH(TRIM(place_name)) > 0),
+    CHECK (CHAR_LENGTH(TRIM(city)) > 0)
 );
 
 -- STEP 6: CREATE AUDIT LOG TABLE (MIS Compliance / Change History Register)
@@ -215,7 +217,7 @@ VALUES
 (33, 'Tannirbhavi Beach', 'Mangaluru', 'Karnataka', 1, 0.00, 335.0, 4.50, 85, 'Tranquil beach with casuarina groves, ferry access, and sunset promenades.', 'November to February (Winter)', 'ACTIVE'),
 (34, 'Kudremukh National Park', 'Chikkamagaluru', 'Karnataka', 6, 50.00, 310.0, 4.70, 91, 'Horse-face shaped peak known for rolling shola grasslands and bio-diverse valleys.', 'September to February', 'ACTIVE'),
 (35, 'Malpe Beach & Sea Walk', 'Udupi', 'Karnataka', 1, 0.00, 290.0, 4.60, 90, 'Scenic shoreline featuring sea walk promenade, water sports, and boat trips to basaltic St. Mary''s Island.', 'October to March', 'ACTIVE'),
-(36, 'St. Mary's Island', 'Malpe', 'Karnataka', 1, 300.00, 292.0, 4.70, 92, 'Unique geological monument of columnar hexagonal basalt rock formations in Arabian Sea.', 'October to April', 'ACTIVE'),
+(36, 'St. Mary''s Island', 'Malpe', 'Karnataka', 1, 300.00, 292.0, 4.70, 92, 'Unique geological monument of columnar hexagonal basalt rock formations in Arabian Sea.', 'October to April', 'ACTIVE'),
 (37, 'Maravanthe Beach Highway', 'Kundapura', 'Karnataka', 1, 0.00, 245.0, 4.60, 88, 'Picturesque coastal highway with the Arabian Sea on one side and Souparnika River on the other.', 'October to March', 'ACTIVE'),
 (38, 'Kaup Beach & Lighthouse', 'Udupi', 'Karnataka', 1, 20.00, 300.0, 4.50, 86, 'Historic 1901 British lighthouse atop coastal rocks offering panoramic Arabian sea views.', 'October to March', 'ACTIVE'),
 (39, 'Devbagh Beach', 'Karwar', 'Karnataka', 1, 50.00, 165.0, 4.50, 84, 'Secluded private beach with casuarina groves, dolphin boat cruises, and snorkeling.', 'October to April', 'ACTIVE'),
@@ -380,7 +382,20 @@ FROM categories1 c
 LEFT JOIN tourist_places p ON c.category_id = p.category_id AND p.status = 'ACTIVE'
 GROUP BY c.category_id, c.category_name;
 
--- VIEW 3: Budget-friendly places (entry fee <= Rs.25)
+-- VIEW 3: Single-row MIS dashboard headline summary.
+-- Output row meaning: one system-wide row with catalog, activity, and fee/rating totals.
+CREATE OR REPLACE VIEW vw_mis_headline_summary AS
+SELECT
+    COUNT(*) AS total_places,
+    SUM(CASE WHEN status = 'ACTIVE' THEN 1 ELSE 0 END) AS active_places,
+    SUM(CASE WHEN status = 'INACTIVE' THEN 1 ELSE 0 END) AS inactive_places,
+    COUNT(DISTINCT city) AS distinct_cities,
+    ROUND(AVG(rating), 2) AS average_rating,
+    ROUND(AVG(entry_fee), 2) AS average_entry_fee,
+    ROUND(SUM(entry_fee), 2) AS total_entry_fees
+FROM tourist_places;
+
+-- VIEW 4: Budget-friendly places (entry fee <= Rs.25)
 CREATE OR REPLACE VIEW vw_budget_friendly_places AS
 SELECT
     place_id,
@@ -392,7 +407,7 @@ SELECT
 FROM tourist_places
 WHERE entry_fee <= 25.00 AND status = 'ACTIVE';
 
--- VIEW 4: Itinerary Details View (Multi-Table Join: itineraries + stops + places)
+-- VIEW 5: Itinerary Details View (Multi-Table Join: itineraries + stops + places)
 CREATE OR REPLACE VIEW vw_itinerary_details AS
 SELECT
     i.itinerary_id,
@@ -517,12 +532,15 @@ SELECT * FROM vw_tourist_catalog;
 -- BONUS: Verify category summary
 SELECT * FROM vw_category_summary;
 
+-- BONUS: Verify system-wide MIS headline summary
+SELECT * FROM vw_mis_headline_summary;
+
 -- BONUS: Verify ranking config weights
 SELECT * FROM ranking_config;
 
 -- =======================================================================================
 -- END OF MASTER SCRIPT
--- 6 Tables | 4 Views | 2 Triggers | 100 Places | 4 Itineraries Loaded
+-- 6 Tables | 5 Views | 2 Triggers | 100 Places | 4 Itineraries Loaded
 -- GitHub: https://github.com/shri030306/Mini-Project-Engine01-
 -- Student: Shrilakshmi G.S | USN: 01FE24BCA314 | Engine 1 | Team 02
 -- =======================================================================================

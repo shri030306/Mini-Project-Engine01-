@@ -38,7 +38,10 @@ To ensure smooth integration without duplicate columns or schema errors, follow 
 
 | Script File | Type | Description | Run Order |
 | :--- | :--- | :--- | :--- |
-| **`database_queries.sql`** | **Master Script (Recommended)** | **All-in-one production database.** Sets up `tourist_db1`, seeds all 34 places, creates `ranking_config`, audit log, triggers, and DQL views. | **Run ONLY this file for fresh/complete setup.** |
+| **`database_queries.sql`** | **Master Script (Recommended)** | **All-in-one production database.** Sets up `tourist_db1`, seeds the destination catalog, creates `ranking_config`, audit log, triggers, and five MIS/reporting views. | **Run ONLY this file for fresh/complete setup.** |
+| **`MIS_reporting_validation.sql`** | Theme 4 Reporting & MIS | Runs aggregation reports, independently compares dashboard/category/itinerary totals, previews cleaning counts, and checks empty/single/all-NULL/duplicate edge fixtures. | Run after `database_queries.sql`; edge fixtures use a temporary table only. |
+| **`gate4_api_kpi_benchmark.py`** | Gate 4 KPI | Measures catalog API response latency sequentially and with 50 concurrent requests. | Run after the API is running; reports timings without changing data. |
+| **`ENGINE2_ENGINE3_API_CONTRACT_GATE4.md`** | Gate 4 interface addendum | Maps live API values to Engine 1 sources and updates the live dataset count to the current 100-place seed. | Use with the current Engine 2/3 source before integration sign-off. |
 | **`gate_0_database.sql`** | Prototype Script | Gate 0 baseline demonstration containing initial 12 places and B1 unprovable fee dispute proof. | Historical Gate 0 academic evaluation record. |
 | **`day_2_database_alter_queries.sql`** | Incremental Patch | Demonstrates Day 2 `ALTER TABLE` evolution. | **Do NOT run** if running master `database_queries.sql`. |
 
@@ -46,7 +49,7 @@ To ensure smooth integration without duplicate columns or schema errors, follow 
 1. Open MySQL Workbench.
 2. Open **`database_queries.sql`**.
 3. Execute all statements (⚡).
-4. All 34 places, audit triggers, and `ranking_config` weights are instantly active!
+4. The destination catalog, audit triggers, `ranking_config` weights, and MIS views are active.
 
 ---
 
@@ -91,15 +94,25 @@ The `ranking_config` table enforces `ROUND(weight_rating + weight_popularity + w
 
 ```
 ├── README.md                                          # Master architecture and setup guide
-├── database_queries.sql                               # ALL-IN-ONE MASTER SCRIPT (34 places + triggers + config)
+├── database_queries.sql                               # ALL-IN-ONE MASTER SCRIPT (100 places + MIS views + triggers + config)
 ├── gate_0_database.sql                                # Gate 0 prototype script (12 baseline places)
 ├── day_2_database_alter_queries.sql                   # Incremental Day 2 patch script
 ├── backend_db_connection.js                           # Node.js MySQL connection module for Engine 2
-├── tourist_places_34.csv                              # 34-place dataset for C++ Engine
-├── tourist_places_34.json                             # 34-place dataset for Node API
+├── tourist_places_34.csv                              # Legacy filename; currently contains 100 records
+├── tourist_places_34.json                             # Legacy filename; currently contains 100 records
+├── tourist_places_100.csv                             # 100-place dataset export
+├── tourist_places_100.json                            # 100-place dataset export
 ├── Engine1_Data_and_Integrity_Logs.xlsx               # Official multi-sheet Excel logs workbook
 ├── GATE_00_EVIDENCE_ENGINE1.md                        # Gate 0 evaluation evidence matrix
 ├── GATE_01_EVIDENCE_ENGINE1.md                        # Gate 1 evaluation evidence matrix
+├── GATE_04_EVIDENCE_ENGINE1.md                        # Gate 4 Engine 1 evidence and RCA
+├── INTEGRATION_MAP_GATE4_ENGINE1.md                   # Gate 4 report/query traceability map
+├── Gate2_Reporting_and_MIS_Engine1_Review.docx          # Gate 2 review copy for Engine 1
+├── Gate3_Reporting_and_MIS_Engine1_Review.docx          # Gate 3 review copy for Engine 1
+├── Gate4_Reporting_and_MIS_Engine1_Review.docx          # Gate 4 review copy for Engine 1
+├── gate4_api_kpi_benchmark.py                          # Sequential/concurrent API KPI runner
+├── ENGINE2_ENGINE3_API_CONTRACT_GATE4.md                # Live API data mapping and dataset count
+├── YATRA_Postman_Collection.json                       # Current API integration checks (100-place seed)
 ├── diagrams/
 │   ├── AS_IS_Workflow.md                              # Mermaid chart of manual AS-IS process
 │   └── TO_BE_Workflow.md                              # Mermaid chart of 4-engine TO-BE system
